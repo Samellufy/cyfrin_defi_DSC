@@ -25,8 +25,7 @@ contract DSCEngineTest is Test {
     function setUp() public {
         deployer = new DeployDSC();
         (dsc, dsce, config) = deployer.run();
-        (ethUsdPriceFeed, btcUsdPriceFeed, weth, , ) = config
-            .activeNetworkConfig();
+        (ethUsdPriceFeed, btcUsdPriceFeed, weth,,) = config.activeNetworkConfig();
 
         ERC20Mock(weth).mint(USER, AMOUNT_COLLATERAL);
     }
@@ -42,11 +41,7 @@ contract DSCEngineTest is Test {
         priceFeedAddresses.push(ethUsdPriceFeed);
         priceFeedAddresses.push(btcUsdPriceFeed);
 
-        vm.expectRevert(
-            DSCEngine
-                .DSCEngine__TokenAddressAndPriceFeedLengthsDontMatch
-                .selector
-        );
+        vm.expectRevert(DSCEngine.DSCEngine__TokenAddressAndPriceFeedLengthsDontMatch.selector);
         new DSCEngine(tokenAddresses, priceFeedAddresses, address(dsc));
     }
 
@@ -81,12 +76,7 @@ contract DSCEngineTest is Test {
     }
 
     function testRevertsIfTokenIsNotAllowed() public {
-        ERC20Mock ranToken = new ERC20Mock(
-            "RAN",
-            "RAN",
-            USER,
-            AMOUNT_COLLATERAL
-        );
+        ERC20Mock ranToken = new ERC20Mock("RAN", "RAN", USER, AMOUNT_COLLATERAL);
         vm.startPrank(USER);
         vm.expectRevert(DSCEngine.DSCEngine__NotAnAllowedToken.selector);
         dsce.depositCollateral(address(ranToken), AMOUNT_COLLATERAL);
@@ -101,17 +91,10 @@ contract DSCEngineTest is Test {
         _;
     }
 
-    function testCanDepositCollateralAndGetAccountInfo()
-        public
-        depositedCollateral
-    {
-        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce
-            .getAccountInformation(USER);
+    function testCanDepositCollateralAndGetAccountInfo() public depositedCollateral {
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce.getAccountInformation(USER);
         uint256 expectedTotalDscMinted = 0;
-        uint256 expectedDepositedAmount = dsce.getTokenAmountFromUsd(
-            weth,
-            collateralValueInUsd
-        );
+        uint256 expectedDepositedAmount = dsce.getTokenAmountFromUsd(weth, collateralValueInUsd);
         assertEq(totalDscMinted, expectedTotalDscMinted);
         assertEq(AMOUNT_COLLATERAL, expectedDepositedAmount);
     }
@@ -119,17 +102,13 @@ contract DSCEngineTest is Test {
     function testCanRedeemCollateralIfNoDscMinted() public depositedCollateral {
         vm.startPrank(USER);
         dsce.redeemCollateral(weth, AMOUNT_COLLATERAL);
-        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce
-            .getAccountInformation(USER);
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce.getAccountInformation(USER);
         assertEq(totalDscMinted, 0);
         assertEq(collateralValueInUsd, 0);
         vm.stopPrank();
     }
 
-    function testMintDscRevertsIfHealthFactorIsBroken()
-        public
-        depositedCollateral
-    {
+    function testMintDscRevertsIfHealthFactorIsBroken() public depositedCollateral {
         // Collateral is 10 WETH. At $2000/WETH, total collateral value is $20,000.
         // Adjusted collateral value at 50% threshold is $10,000.
         // If we try to mint $15,000 of DSC, the health factor is ($10,000 / $15,000) = 0.66.
@@ -144,7 +123,7 @@ contract DSCEngineTest is Test {
     function testCanMintDsc() public depositedCollateral {
         vm.startPrank(USER);
         dsce.mintDSC(5000 ether);
-        (uint256 totalDscMinted, ) = dsce.getAccountInformation(USER);
+        (uint256 totalDscMinted,) = dsce.getAccountInformation(USER);
         assertEq(totalDscMinted, 5000 ether);
         vm.stopPrank();
     }
@@ -154,7 +133,7 @@ contract DSCEngineTest is Test {
         dsce.mintDSC(5000 ether);
         dsc.approve(address(dsce), 5000 ether);
         dsce.burnDSC(5000 ether);
-        (uint256 totalDscMinted, ) = dsce.getAccountInformation(USER);
+        (uint256 totalDscMinted,) = dsce.getAccountInformation(USER);
         assertEq(totalDscMinted, 0);
         vm.stopPrank();
     }
@@ -164,8 +143,7 @@ contract DSCEngineTest is Test {
         dsce.mintDSC(5000 ether);
         dsc.approve(address(dsce), 5000 ether);
         dsce.redeemCollateralAndBurnDSC(weth, AMOUNT_COLLATERAL, 5000 ether);
-        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce
-            .getAccountInformation(USER);
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce.getAccountInformation(USER);
         assertEq(totalDscMinted, 0);
         assertEq(collateralValueInUsd, 0);
         vm.stopPrank();
@@ -201,7 +179,7 @@ contract DSCEngineTest is Test {
         dsce.liquidate(weth, USER, 10000 ether);
         vm.stopPrank();
 
-        (uint256 userDsc, ) = dsce.getAccountInformation(USER);
+        (uint256 userDsc,) = dsce.getAccountInformation(USER);
         assertEq(userDsc, 0);
 
         // USER had 15 WETH.
@@ -210,8 +188,7 @@ contract DSCEngineTest is Test {
         // Plus 10% bonus = 1 WETH.
         // Total collateral to redeem = 11 WETH.
         // Remaining user collateral should be 15 WETH - 11 WETH = 4 WETH.
-        uint256 remainingUserCollateralValue = dsce
-            .getAccountCollateralValueInUsd(USER);
+        uint256 remainingUserCollateralValue = dsce.getAccountCollateralValueInUsd(USER);
         // At WETH price $1000, 4 WETH is worth $4000.
         assertEq(remainingUserCollateralValue, 4000 ether);
     }

@@ -2,13 +2,9 @@
 pragma solidity ^0.8.19;
 
 import {DecentralizedStableCoin} from "./DecentralizedStableCoin.sol";
-import {
-    ReentrancyGuard
-} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {
-    AggregatorV3Interface
-} from "@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol";
+import {AggregatorV3Interface} from "@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol";
 
 /**
  * @title DSCEngine
@@ -52,8 +48,7 @@ contract DSCEngine is ReentrancyGuard {
     uint256 private constant LIQUIDATION_BONUS = 10; //10% bonus
 
     mapping(address token => address priceFeed) private s_priceFeeds;
-    mapping(address user => mapping(address token => uint256 amount))
-        private s_collateralDeposited;
+    mapping(address user => mapping(address token => uint256 amount)) private s_collateralDeposited;
     mapping(address user => uint256 amountDscMinted) private s_DSCMinted;
 
     address[] private s_collateralTokens;
@@ -63,17 +58,8 @@ contract DSCEngine is ReentrancyGuard {
     //////////////////////////
     // Events
     /////////////////////////
-    event CollateralDeposited(
-        address indexed,
-        address indexed token,
-        uint256 indexed amount
-    );
-    event CollateralRedeem(
-        address indexed from,
-        address indexed to,
-        address indexed token,
-        uint256 amount
-    );
+    event CollateralDeposited(address indexed, address indexed token, uint256 indexed amount);
+    event CollateralRedeem(address indexed from, address indexed to, address indexed token, uint256 amount);
 
     //////////////////////////
     // Modifiers
@@ -95,11 +81,7 @@ contract DSCEngine is ReentrancyGuard {
     //////////////////////////
     // Functions
     /////////////////////////
-    constructor(
-        address[] memory tokenAddress,
-        address[] memory priceFeedAddress,
-        address dscAddress
-    ) {
+    constructor(address[] memory tokenAddress, address[] memory priceFeedAddress, address dscAddress) {
         if (tokenAddress.length != priceFeedAddress.length) {
             revert DSCEngine__TokenAddressAndPriceFeedLengthsDontMatch();
         }
@@ -128,28 +110,15 @@ contract DSCEngine is ReentrancyGuard {
      * @param tokenCollateralAddress The address of the token to deposit as collateral
      * @param amountCollateral  The amount of collateral to deposit
      */
-    function depositCollateral(
-        address tokenCollateralAddress,
-        uint256 amountCollateral
-    )
+    function depositCollateral(address tokenCollateralAddress, uint256 amountCollateral)
         public
         moreThanZero(amountCollateral)
         isAllowedToken(tokenCollateralAddress)
         nonReentrant
     {
-        s_collateralDeposited[msg.sender][
-            tokenCollateralAddress
-        ] += amountCollateral;
-        emit CollateralDeposited(
-            msg.sender,
-            tokenCollateralAddress,
-            amountCollateral
-        );
-        bool success = IERC20(tokenCollateralAddress).transferFrom(
-            msg.sender,
-            address(this),
-            amountCollateral
-        );
+        s_collateralDeposited[msg.sender][tokenCollateralAddress] += amountCollateral;
+        emit CollateralDeposited(msg.sender, tokenCollateralAddress, amountCollateral);
+        bool success = IERC20(tokenCollateralAddress).transferFrom(msg.sender, address(this), amountCollateral);
         if (!success) {
             revert DSCEngine_TransferFailed();
         }
@@ -172,16 +141,12 @@ contract DSCEngine is ReentrancyGuard {
 
     // In Order to Redeem Collateral
     // 1. Health factor must be over 1 AFTER collateral pulled
-    function redeemCollateral(
-        address tokenCollateralAddress,
-        uint256 amountCollateral
-    ) public moreThanZero(amountCollateral) nonReentrant {
-        _redeemCollateral(
-            tokenCollateralAddress,
-            amountCollateral,
-            msg.sender,
-            msg.sender
-        );
+    function redeemCollateral(address tokenCollateralAddress, uint256 amountCollateral)
+        public
+        moreThanZero(amountCollateral)
+        nonReentrant
+    {
+        _redeemCollateral(tokenCollateralAddress, amountCollateral, msg.sender, msg.sender);
         _revertIfHealthCheckFactorIsBroken(msg.sender);
     }
 
@@ -190,9 +155,7 @@ contract DSCEngine is ReentrancyGuard {
      * @param amountDscToMint The amount of decentralized stablecoin to mint
      * @notice they must have more collateral value than the minimum threshold
      */
-    function mintDSC(
-        uint256 amountDscToMint
-    ) public moreThanZero(amountDscToMint) nonReentrant {
+    function mintDSC(uint256 amountDscToMint) public moreThanZero(amountDscToMint) nonReentrant {
         s_DSCMinted[msg.sender] += amountDscToMint;
         //If they mint too much ($150 DSC for $100 ETH)
         _revertIfHealthCheckFactorIsBroken(msg.sender);
@@ -221,25 +184,20 @@ contract DSCEngine is ReentrancyGuard {
        anyone.
      * For example, if the price of the collateral plummeted before anyone could be liquidated.
      */
-    function liquidate(
-        address collateral,
-        address user,
-        uint256 debtToCover
-    ) external moreThanZero(debtToCover) nonReentrant {
+    function liquidate(address collateral, address user, uint256 debtToCover)
+        external
+        moreThanZero(debtToCover)
+        nonReentrant
+    {
         uint256 startingHealthFactor = _healthFactor(user);
         if (startingHealthFactor >= MIN_HEALTH_FACTOR) {
             revert DSCEnigne_HealthFactorOk();
         }
-        uint256 tokenAmountFormDebtCovered = getTokenAmountFromUsd(
-            collateral,
-            debtToCover
-        );
+        uint256 tokenAmountFormDebtCovered = getTokenAmountFromUsd(collateral, debtToCover);
 
-        uint256 bounsCollateral = (tokenAmountFormDebtCovered *
-            LIQUIDATION_BONUS) / LIQUIDATION_PRECISION;
+        uint256 bounsCollateral = (tokenAmountFormDebtCovered * LIQUIDATION_BONUS) / LIQUIDATION_PRECISION;
 
-        uint256 totalCollateralRedeem = tokenAmountFormDebtCovered +
-            bounsCollateral;
+        uint256 totalCollateralRedeem = tokenAmountFormDebtCovered + bounsCollateral;
 
         _redeemCollateral(collateral, totalCollateralRedeem, user, msg.sender);
 
@@ -258,46 +216,27 @@ contract DSCEngine is ReentrancyGuard {
     ///////////////////////////////
     // Private & Internal Function
     //////////////////////////////
-    function _burnDSC(
-        uint256 amountDSCToBurn,
-        address onBehalfOf,
-        address dscFrom
-    ) private {
+    function _burnDSC(uint256 amountDSCToBurn, address onBehalfOf, address dscFrom) private {
         s_DSCMinted[onBehalfOf] -= amountDSCToBurn;
-        bool success = i_dsc.transferFrom(
-            dscFrom,
-            address(this),
-            amountDSCToBurn
-        );
+        bool success = i_dsc.transferFrom(dscFrom, address(this), amountDSCToBurn);
         if (!success) {
             revert DSCEngine_TransferFailed();
         }
         i_dsc.burn(amountDSCToBurn);
     }
-    function _redeemCollateral(
-        address tokenCollateralAddress,
-        uint256 amountCollateral,
-        address from,
-        address to
-    ) private {
+
+    function _redeemCollateral(address tokenCollateralAddress, uint256 amountCollateral, address from, address to)
+        private
+    {
         s_collateralDeposited[from][tokenCollateralAddress] -= amountCollateral;
-        emit CollateralRedeem(
-            from,
-            to,
-            tokenCollateralAddress,
-            amountCollateral
-        );
-        bool success = IERC20(tokenCollateralAddress).transfer(
-            to,
-            amountCollateral
-        );
+        emit CollateralRedeem(from, to, tokenCollateralAddress, amountCollateral);
+        bool success = IERC20(tokenCollateralAddress).transfer(to, amountCollateral);
         if (!success) {
             revert DSCEngine_TransferFailed();
         }
     }
-    function _getAccountInformation(
-        address user
-    )
+
+    function _getAccountInformation(address user)
         private
         view
         returns (uint256 totalDSCMinted, uint256 collateralValueInUsd)
@@ -313,13 +252,9 @@ contract DSCEngine is ReentrancyGuard {
     function _healthFactor(address user) private view returns (uint256) {
         // total DSC minted
         // total collateral VALUE
-        (
-            uint256 totalDSCMinted,
-            uint256 collateralValueInUsd
-        ) = _getAccountInformation(user);
+        (uint256 totalDSCMinted, uint256 collateralValueInUsd) = _getAccountInformation(user);
         if (totalDSCMinted == 0) return type(uint256).max;
-        uint256 collatralAdjustedForThreshold = (collateralValueInUsd *
-            LIQUIDATION_THRESHOLD) / LIQUIDATION_PRECISION;
+        uint256 collatralAdjustedForThreshold = (collateralValueInUsd * LIQUIDATION_THRESHOLD) / LIQUIDATION_PRECISION;
         return (collatralAdjustedForThreshold * PRECISION) / totalDSCMinted;
     }
 
@@ -335,22 +270,13 @@ contract DSCEngine is ReentrancyGuard {
     ///////////////////////////////
     // Public & External Function
     //////////////////////////////
-    function getTokenAmountFromUsd(
-        address collateral,
-        uint256 debtToCover
-    ) public view returns (uint256) {
-        AggregatorV3Interface priceFeed = AggregatorV3Interface(
-            s_priceFeeds[collateral]
-        );
-        (, int256 price, , , ) = priceFeed.latestRoundData();
-        return
-            (debtToCover * PRECISION) /
-            (uint256(price) * ADDITIONAL_FEED_PRECISION);
+    function getTokenAmountFromUsd(address collateral, uint256 debtToCover) public view returns (uint256) {
+        AggregatorV3Interface priceFeed = AggregatorV3Interface(s_priceFeeds[collateral]);
+        (, int256 price,,,) = priceFeed.latestRoundData();
+        return (debtToCover * PRECISION) / (uint256(price) * ADDITIONAL_FEED_PRECISION);
     }
 
-    function getAccountCollateralValueInUsd(
-        address user
-    ) public view returns (uint256 totalCollateralValueInUsd) {
+    function getAccountCollateralValueInUsd(address user) public view returns (uint256 totalCollateralValueInUsd) {
         //loop through each collateral token, get the amount they deposited, and map it to the price
         //to get the USD value
         for (uint256 i = 0; i < s_collateralTokens.length; i++) {
@@ -361,23 +287,15 @@ contract DSCEngine is ReentrancyGuard {
         return totalCollateralValueInUsd;
     }
 
-    function getUsdValue(
-        address token,
-        uint256 amount
-    ) public view returns (uint256) {
-        AggregatorV3Interface priceFeed = AggregatorV3Interface(
-            s_priceFeeds[token]
-        );
-        (, int256 price, , , ) = priceFeed.latestRoundData();
+    function getUsdValue(address token, uint256 amount) public view returns (uint256) {
+        AggregatorV3Interface priceFeed = AggregatorV3Interface(s_priceFeeds[token]);
+        (, int256 price,,,) = priceFeed.latestRoundData();
         // 1 ETH = 1000$
         // The returned value from chain link will be 1000 * 1e8
-        return
-            ((uint256(price) * ADDITIONAL_FEED_PRECISION) * amount) / PRECISION;
+        return ((uint256(price) * ADDITIONAL_FEED_PRECISION) * amount) / PRECISION;
     }
 
-    function getAccountInformation(
-        address user
-    )
+    function getAccountInformation(address user)
         external
         view
         returns (uint256 totalDSCMinted, uint256 collateralValueInUsd)
@@ -390,10 +308,7 @@ contract DSCEngine is ReentrancyGuard {
         return s_collateralTokens;
     }
 
-    function getCollateralBalanceOfUser(
-        address user,
-        address token
-    ) external view returns (uint256 collateral) {
+    function getCollateralBalanceOfUser(address user, address token) external view returns (uint256 collateral) {
         return s_collateralDeposited[user][token];
     }
 }

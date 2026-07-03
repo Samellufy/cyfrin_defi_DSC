@@ -29,10 +29,7 @@ contract Handler is Test {
         wbtc = ERC20Mock(collateralTokens[1]);
     }
 
-    function depositeCollateral(
-        uint256 collateralSeed,
-        uint256 amountCollateral
-    ) public {
+    function depositeCollateral(uint256 collateralSeed, uint256 amountCollateral) public {
         ERC20Mock collateral = _getCollateralFromSeed(collateralSeed);
         amountCollateral = bound(amountCollateral, 1, MAX_DEPOSIT_SIZE);
 
@@ -46,13 +43,9 @@ contract Handler is Test {
 
     function mintDsc(uint256 amount, uint256 addressSeed) public {
         if (usersWithCollateralDeposited.length == 0) return;
-        address sender = usersWithCollateralDeposited[
-            addressSeed % usersWithCollateralDeposited.length
-        ];
-        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce
-            .getAccountInformation(sender);
-        int256 maxDscMintable = (int256(collateralValueInUsd) / 2) -
-            int256(totalDscMinted);
+        address sender = usersWithCollateralDeposited[addressSeed % usersWithCollateralDeposited.length];
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce.getAccountInformation(sender);
+        int256 maxDscMintable = (int256(collateralValueInUsd) / 2) - int256(totalDscMinted);
         if (maxDscMintable < 0) {
             return;
         }
@@ -65,26 +58,15 @@ contract Handler is Test {
         vm.stopPrank();
     }
 
-    function redeemCollateral(
-        uint256 collateralSeed,
-        uint256 amountCollateral
-    ) public {
+    function redeemCollateral(uint256 collateralSeed, uint256 amountCollateral) public {
         ERC20Mock collateral = _getCollateralFromSeed(collateralSeed);
-        uint256 maxCollateralToRedeem = dsce.getCollateralBalanceOfUser(
-            msg.sender,
-            address(collateral)
-        );
-        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce
-            .getAccountInformation(msg.sender);
-        int256 maxUsdToRedeem = int256(collateralValueInUsd) -
-            (int256(totalDscMinted) * 2);
+        uint256 maxCollateralToRedeem = dsce.getCollateralBalanceOfUser(msg.sender, address(collateral));
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = dsce.getAccountInformation(msg.sender);
+        int256 maxUsdToRedeem = int256(collateralValueInUsd) - (int256(totalDscMinted) * 2);
         if (maxUsdToRedeem < 0) {
             return;
         }
-        uint256 maxTokenCollateralToRedeem = dsce.getTokenAmountFromUsd(
-            address(collateral),
-            uint256(maxUsdToRedeem)
-        );
+        uint256 maxTokenCollateralToRedeem = dsce.getTokenAmountFromUsd(address(collateral), uint256(maxUsdToRedeem));
         if (maxCollateralToRedeem > maxTokenCollateralToRedeem) {
             maxCollateralToRedeem = maxTokenCollateralToRedeem;
         }
@@ -98,9 +80,7 @@ contract Handler is Test {
         vm.stopPrank();
     }
 
-    function _getCollateralFromSeed(
-        uint256 collateralSeed
-    ) private view returns (ERC20Mock) {
+    function _getCollateralFromSeed(uint256 collateralSeed) private view returns (ERC20Mock) {
         if (collateralSeed % 2 == 0) {
             return weth;
         }
